@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block title %}优化历史{% endblock %}
+
+{% block content %}
+<h1>📜 优化历史</h1>
+<p class="subtitle">查看之前的优化任务记录</p>
+
+<div class="card">
+  <p style="color:#8b949e;">优化任务会在完成时展示在这里。当前实现中，优化结果存储在内存中，刷新页面后消失。后续可持久化到数据库。</p>
+  <div id="history-list"></div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+// In-memory task list is not shared across pages; results are temporary
+document.getElementById('history-list').innerHTML =
+  '<p style="color:#8b949e;">暂无历史记录。前往 <a href="/optimize">反向优化</a> 创建新任务。</p>';
+</script>
+{% endblock %}

@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>{% block title %}化妆品配方 AI 设计系统{% endblock %}</title>
+<link rel="stylesheet" href="/static/css/style.css">
+{% block head %}{% endblock %}
+</head>
+<body>
+<nav class="navbar">
+  <div class="nav-brand">🧪 化妆品配方 AI 设计系统</div>
+  <div class="nav-links">
+    <a href="/" class="{% if active == 'home' %}active{% endif %}">🏠 首页</a>
+    <a href="/predict" class="{% if active == 'predict' %}active{% endif %}">📊 正向预测</a>
+    <a href="/optimize" class="{% if active == 'optimize' %}active{% endif %}">🎯 反向优化</a>
+    <a href="/config" class="{% if active == 'config' %}active{% endif %}">⚙️ 参数配置</a>
+    <a href="/history" class="{% if active == 'history' %}active{% endif %}">📜 历史</a>
+  </div>
+  <div class="nav-status" id="model-status">⏳ 检查模型...</div>
+</nav>
+
+<main class="container">
+  {% block content %}{% endblock %}
+</main>
+
+<script>
+// Check model status on load
+fetch('/api/model/info')
+  .then(r => r.json())
+  .then(d => {
+    const el = document.getElementById('model-status');
+    if (d.loaded) {
+      el.textContent = '✅ 模型已加载 (' + d.n_ingredients + ' 种原料)';
+      el.style.color = '#3fb950';
+    } else {
+      el.textContent = '⚠️ 模型未训练';
+      el.style.color = '#d29922';
+    }
+  })
+  .catch(() => {
+    document.getElementById('model-status').textContent = '❌ 服务异常';
+  });
+</script>
+{% block scripts %}{% endblock %}
+</body>
+</html>

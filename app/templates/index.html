@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{% block title %}首页 — 化妆品配方 AI 设计系统{% endblock %}
+
+{% block content %}
+<div class="hero">
+  <h1>🧪 化妆品配方 AI 设计系统</h1>
+  <p class="hero-sub">基于大模型 + 遗传算法的智能配方优化平台</p>
+</div>
+
+<div class="card-grid">
+  <a href="/predict" class="feature-card">
+    <div class="card-icon">📊</div>
+    <h3>正向预测</h3>
+    <p>输入原料配比和工艺参数，AI 预测成品性能指标（粘度、稳定性、肤感、功效等）</p>
+    <span class="card-tag">XGBoost 多输出回归</span>
+  </a>
+
+  <a href="/optimize" class="feature-card">
+    <div class="card-icon">🎯</div>
+    <h3>反向优化</h3>
+    <p>设定目标性能指标，遗传算法自动搜索最优配方组合</p>
+    <span class="card-tag">GA + 轮盘赌选择</span>
+  </a>
+
+  <a href="/config" class="feature-card">
+    <div class="card-icon">⚙️</div>
+    <h3>参数配置</h3>
+    <p>自定义输入原料、输出指标、优化权重，适配不同产品类型</p>
+    <span class="card-tag">JSON Schema 驱动</span>
+  </a>
+
+  <a href="/history" class="feature-card">
+    <div class="card-icon">📜</div>
+    <h3>优化历史</h3>
+    <p>查看历史优化任务、收敛曲线和最优配方记录</p>
+    <span class="card-tag">结果追溯</span>
+  </a>
+</div>
+
+<div class="info-section">
+  <h2>🔬 核心技术</h2>
+  <div class="tech-stack">
+    <div><strong>特征工程</strong>：三级编码（浓度 + 加权性质 + 工艺参数）</div>
+    <div><strong>预测模型</strong>：XGBoost MultiOutputRegressor</div>
+    <div><strong>优化算法</strong>：遗传算法 (GA) + 轮盘赌选择 (Roulette Wheel)</div>
+    <div><strong>交叉算子</strong>：模拟二进制交叉 (SBX)</div>
+    <div><strong>变异算子</strong>：高斯变异</div>
+    <div><strong>Web 框架</strong>：FastAPI + Jinja2</div>
+  </div>
+</div>
+{% endblock %}

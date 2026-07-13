@@ -1,0 +1,128 @@
+{% extends "base.html" %}
+{% block title %}正向预测 — 配方性能预测{% endblock %}
+
+{% block content %}
+<h1>📊 正向预测</h1>
+<p class="subtitle">输入原料配比和工艺参数，AI 预测成品的各项性能指标</p>
+
+<div class="two-col">
+  <div class="left-panel">
+    <h3>📋 配方输入</h3>
+    <form id="predict-form">
+      <h4>原料浓度 (%)</h4>
+      <div id="ingredient-inputs">
+        {% for name, info in ingredients.items() %}
+        <div class="form-row">
+          <label title="{{ info.description }}">{{ name }}
+            <span class="cat-tag">{{ info.category }}</span>
+          </label>
+          <input type="number" name="conc_{{ name }}" min="{{ 0 if defaults.get(name, 0) == 0 else info.bounds[0] }}"
+                 max="{{ info.bounds[1] }}" step="0.01" value="{{ defaults.get(name, 0) }}"
+                 placeholder="{{ info.bounds[0] }}-{{ info.bounds[1] }}%">
+        </div>
+        {% endfor %}
+      </div>
+
+      <h4>工艺参数</h4>
+      <div class="form-row">
+        <label>水相温度 (°C)</label>
+        <input type="number" name="proc_temp_water" value="75" step="0.1" id="proc_temp_water">
+      </div>
+      <div class="form-row">
+        <label>油相温度 (°C)</label>
+        <input type="number" name="proc_temp_oil" value="75" step="0.1">
+      </div>
+      <div class="form-row">
+        <label>均质速度 (RPM)</label>
+        <input type="number" name="proc_homo_speed" value="5000" step="100">
+      </div>
+      <div class="form-row">
+        <label>均质时间 (min)</label>
+        <input type="number" name="proc_homo_time" value="10" step="0.5">
+      </div>
+      <div class="form-row">
+        <label>冷却速率 (°C/min)</label>
+        <input type="number" name="proc_cool_rate" value="1.5" step="0.1">
+      </div>
+      <div class="form-row">
+        <label>目标 pH</label>
+        <input type="number" name="proc_ph_target" value="5.5" step="0.1">
+      </div>
+      <div class="form-row">
+        <label>陈化时间 (h)</label>
+        <input type="number" name="proc_aging_hours" value="24" step="1">
+      </div>
+
+      <button type="submit" class="btn-primary" id="predict-btn">🚀 开始预测</button>
+      <span id="predict-status" style="margin-left:12px;color:#8b949e;"></span>
+    </form>
+    <div id="total-pct" style="margin-top:8px;color:#8b949e;">原料总浓度: <strong>0%</strong></div>
+  </div>
+
+  <div class="right-panel">
+    <h3>📈 预测结果</h3>
+    <div id="predict-results" class="results-placeholder">
+      <p>输入配方后点击"开始预测"查看结果</p>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+// Live total % tracker
+document.querySelectorAll('#ingredient-inputs input').forEach(inp => {
+  inp.addEventListener('input', () => {
+    let total = 0;
+    document.querySelectorAll('#ingredient-inputs input').forEach(i => total += parseFloat(i.value) || 0);
+    document.getElementById('total-pct').innerHTML = '原料总浓度: <strong>' + total.toFixed(2) + '%</strong>';
+  });
+});
+
+document.getElementById('predict-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const btn = document.getElementById('predict-btn');
+  const status = document.getElementById('predict-status');
+  btn.disabled = true; status.textContent = '预测中...';
+
+  const form = new FormData(e.target);
+  const concentrations = {};
+  const process = {};
+
+  for (const [k, v] of form.entries()) {
+    const val = parseFloat(v) || 0;
+    if (k.startsWith('conc_')) {
+      if (val > 0) concentrations[k.replace('conc_', '')] = val;
+    } else if (k.startsWith('proc_')) {
+      process[k.replace('proc_', '')] = val;
+    }
+  }
+
+  try {
+    const resp = await fetch('/api/predict', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({concentrations, process})
+    });
+    const data = await resp.json();
+    const div = document.getElementById('predict-results');
+    if (data.predictions.error) {
+      div.innerHTML = '<div class="error">' + data.predictions.error + '</div>';
+    } else {
+      let html = '<table class="result-table"><tr><th>指标</th><th>预测值</th></tr>';
+      for (const [k, v] of Object.entries(data.predictions)) {
+        html += '<tr><td>' + k + '</td><td><strong>' + v + '</strong></td></tr>';
+      }
+      html += '</table>';
+      html += '<p style="margin-top:8px;color:#8b949e;">特征维度: ' + data.feature_count + '</p>';
+      div.innerHTML = html;
+    }
+    status.textContent = '完成';
+  } catch (err) {
+    document.getElementById('predict-results').innerHTML = '<div class="error">请求失败: ' + err.message + '</div>';
+    status.textContent = '失败';
+  }
+  btn.disabled = false;
+});
+</script>
+{% endblock %}

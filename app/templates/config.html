@@ -1,0 +1,93 @@
+{% extends "base.html" %}
+{% block title %}参数配置 — 自定义输入/输出参数{% endblock %}
+
+{% block content %}
+<h1>⚙️ 参数配置</h1>
+<p class="subtitle">自定义原料库、训练数据、模型参数 — 适配不同的产品类型和优化需求</p>
+
+<div class="card">
+  <h3>📦 当前原料库 ({{ ingredients|length }} 种)</h3>
+  <table class="result-table">
+    <tr><th>名称</th><th>类别</th><th>用量范围</th><th>关键性质</th></tr>
+    {% for name, info in ingredients.items() %}
+    <tr>
+      <td>{{ name }}</td>
+      <td><span class="cat-tag">{{ info.category }}</span></td>
+      <td>{{ info.bounds[0] }}–{{ info.bounds[1] }}%</td>
+      <td>
+        {% if info.properties.mw %}MW: {{ info.properties.mw }}{% endif %}
+        {% if info.properties.logP %} LogP: {{ info.properties.logP }}{% endif %}
+        {% if info.properties.hlb %} HLB: {{ info.properties.hlb }}{% endif %}
+      </td>
+    </tr>
+    {% endfor %}
+  </table>
+</div>
+
+<div class="card" style="margin-top:20px;">
+  <h3>🔧 模型管理</h3>
+  <div style="display:flex;gap:12px;flex-wrap:wrap;">
+    <button class="btn-primary" onclick="trainModel()">🔄 训练模型</button>
+    <button class="btn-secondary" onclick="reloadModel()">📥 重新加载</button>
+  </div>
+  <div id="train-status" style="margin-top:12px;"></div>
+</div>
+
+<div class="card" style="margin-top:20px;">
+  <h3>📋 训练目标列</h3>
+  <p style="color:#8b949e;">设置 CSV 训练数据中哪些列作为输出目标（多输出回归）</p>
+  <div class="form-row">
+    <input type="text" id="target-cols" value="viscosity_cP,stability_pct,spreadability,greasiness,moisturization_pct,spf,irritation_index,ph"
+           style="width:100%;" placeholder="逗号分隔的目标列名">
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+async function trainModel() {
+  const cols = document.getElementById('target-cols').value.split(',').map(s => s.trim()).filter(Boolean);
+  const status = document.getElementById('train-status');
+  status.innerHTML = '<span style="color:#d29922;">⏳ 训练中...</span>';
+
+  try {
+    const r = await fetch('/api/model/train', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({target_names: cols, model_params: {n_estimators: 200, max_depth: 6}})
+    });
+    const data = await r.json();
+    if (r.ok) {
+      let html = '<span style="color:#3fb950;">✅ 训练完成</span><br>';
+      html += '<table class="result-table"><tr><th>指标</th><th>R²</th><th>MAE</th></tr>';
+      for (const [k, v] of Object.entries(data.metrics)) {
+        if (typeof v === 'object') {
+          html += '<tr><td>' + k + '</td><td>' + v.r2 + '</td><td>' + v.mae + '</td></tr>';
+        }
+      }
+      html += '</table>';
+      status.innerHTML = html;
+      // update nav status
+      document.getElementById('model-status').textContent = '✅ 模型已加载';
+      document.getElementById('model-status').style.color = '#3fb950';
+    } else {
+      status.innerHTML = '<span style="color:#f85149;">❌ ' + (data.detail || '训练失败') + '</span>';
+    }
+  } catch (err) {
+    status.innerHTML = '<span style="color:#f85149;">❌ ' + err.message + '</span>';
+  }
+}
+
+async function reloadModel() {
+  try {
+    const r = await fetch('/api/model/reload', {method: 'POST'});
+    const data = await r.json();
+    document.getElementById('train-status').innerHTML = '<span style="color:#3fb950;">✅ ' + data.status + '</span>';
+    document.getElementById('model-status').textContent = '✅ 模型已加载';
+    document.getElementById('model-status').style.color = '#3fb950';
+  } catch (err) {
+    document.getElementById('train-status').innerHTML = '<span style="color:#f85149;">❌ ' + err.message + '</span>';
+  }
+}
+</script>
+{% endblock %}

@@ -1,0 +1,122 @@
+{
+  "去离子水": {
+    "category": "溶剂",
+    "bounds": [50, 90],
+    "properties": {"mw": 18.02, "logP": null, "hlb": null},
+    "description": "化妆品主要溶剂，去离子处理去除金属离子"
+  },
+  "甘油": {
+    "category": "humectant",
+    "bounds": [2, 15],
+    "properties": {"mw": 92.09, "logP": -1.76, "hlb": null},
+    "description": "优良保湿剂，具有吸湿性"
+  },
+  "丁二醇": {
+    "category": "humectant",
+    "bounds": [1, 10],
+    "properties": {"mw": 90.12, "logP": -0.74, "hlb": null},
+    "description": "多元醇保湿剂，兼具抑菌辅助作用"
+  },
+  "透明质酸钠": {
+    "category": "humectant",
+    "bounds": [0.01, 1.0],
+    "properties": {"mw": 403.31, "logP": null, "hlb": null},
+    "description": "高分子保湿剂，锁水能力强"
+  },
+  "卡波姆940": {
+    "category": "thickener",
+    "bounds": [0.1, 1.5],
+    "properties": {"mw": null, "logP": null, "hlb": null},
+    "description": "Carbomer 增稠剂，需中和后形成凝胶"
+  },
+  "黄原胶": {
+    "category": "thickener",
+    "bounds": [0.05, 1.0],
+    "properties": {"mw": null, "logP": null, "hlb": null},
+    "description": "天然多糖增稠剂，耐电解质"
+  },
+  "矿物油": {
+    "category": "oil_phase",
+    "bounds": [1, 25],
+    "properties": {"mw": null, "logP": 6.0, "hlb": null},
+    "description": "烃类油，封闭性强，肤感偏油腻"
+  },
+  "角鲨烷": {
+    "category": "oil_phase",
+    "bounds": [1, 20],
+    "properties": {"mw": 422.81, "logP": 12.0, "hlb": null},
+    "description": "氢化角鲨烯，亲肤性好，吸收快"
+  },
+  "聚二甲基硅氧烷": {
+    "category": "oil_phase",
+    "bounds": [0.5, 15],
+    "properties": {"mw": null, "logP": 8.0, "hlb": null},
+    "description": "硅油，滑爽感好，改善铺展性"
+  },
+  "辛酸/癸酸甘油三酯": {
+    "category": "oil_phase",
+    "bounds": [1, 20],
+    "properties": {"mw": null, "logP": 8.5, "hlb": null},
+    "description": "GTCC，中等极性油脂，肤感轻盈"
+  },
+  "甘油硬脂酸酯": {
+    "category": "emulsifier",
+    "bounds": [0.5, 6],
+    "properties": {"mw": 358.56, "logP": 7.0, "hlb": 3.8},
+    "description": "O/W乳化剂，HLB约3.8，需复配高HLB乳化剂"
+  },
+  "鲸蜡硬脂醇聚醚-20": {
+    "category": "emulsifier",
+    "bounds": [0.5, 6],
+    "properties": {"mw": null, "logP": null, "hlb": 15.7},
+    "description": "O/W乳化剂，HLB约15.7"
+  },
+  "鲸蜡硬脂醇": {
+    "category": "emulsifier",
+    "bounds": [0.5, 5],
+    "properties": {"mw": null, "logP": 10.0, "hlb": 1.0},
+    "description": "辅助乳化剂和增稠稳定剂，HLB约1.0"
+  },
+  "烟酰胺": {
+    "category": "active",
+    "bounds": [0.5, 5],
+    "properties": {"mw": 122.12, "logP": 0.16, "hlb": null},
+    "description": "维生素B3，美白、控油、抗炎"
+  },
+  "维生素E": {
+    "category": "active",
+    "bounds": [0.1, 2],
+    "properties": {"mw": 430.71, "logP": 12.2, "hlb": null},
+    "description": "生育酚，抗氧化剂，保护油脂"
+  },
+  "苯氧乙醇": {
+    "category": "other",
+    "bounds": [0.2, 1.0],
+    "properties": {"mw": 138.16, "logP": 1.16, "hlb": null},
+    "description": "广谱防腐剂，通常复配使用"
+  },
+  "乙基己基甘油": {
+    "category": "other",
+    "bounds": [0.1, 1.0],
+    "properties": {"mw": 204.31, "logP": 2.5, "hlb": null},
+    "description": "多功能保湿防腐增效剂"
+  },
+  "EDTA-2Na": {
+    "category": "other",
+    "bounds": [0.01, 0.2],
+    "properties": {"mw": 336.21, "logP": null, "hlb": null},
+    "description": "螯合剂，络合金属离子提高稳定性"
+  },
+  "二氧化钛": {
+    "category": "active",
+    "bounds": [1, 25],
+    "properties": {"mw": 79.87, "logP": null, "hlb": null},
+    "description": "物理防晒剂，UVA+UVB防护"
+  },
+  "甲氧基肉桂酸乙基己酯": {
+    "category": "active",
+    "bounds": [1, 10],
+    "properties": {"mw": 290.40, "logP": 5.8, "hlb": null},
+    "description": "OMC化学防晒剂，UVB吸收"
+  }
+}

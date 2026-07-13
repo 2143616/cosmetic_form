@@ -1,0 +1,174 @@
+{% extends "base.html" %}
+{% block title %}反向优化 — 遗传算法搜索最优配方{% endblock %}
+
+{% block content %}
+<h1>🎯 反向优化</h1>
+<p class="subtitle">设定目标性能指标，遗传算法 + 轮盘赌选择自动搜索最优配方</p>
+
+<div class="two-col">
+  <div class="left-panel">
+    <h3>🎯 优化目标</h3>
+    <form id="optimize-form">
+      <div id="target-specs">
+        <div class="target-row">
+          <label>指标名</label>
+          <input type="text" class="t-name" value="viscosity_cP" placeholder="指标名">
+          <select class="t-type">
+            <option value="target_value">目标值</option>
+            <option value="maximize">最大化</option>
+            <option value="minimize">最小化</option>
+          </select>
+          <input type="number" class="t-target" value="12000" placeholder="目标" step="1" style="width:80px;">
+          <input type="number" class="t-low" value="500" placeholder="下限" step="1" style="width:70px;">
+          <input type="number" class="t-high" value="50000" placeholder="上限" step="1" style="width:70px;">
+          <input type="number" class="t-weight" value="0.2" placeholder="权重" step="0.05" style="width:65px;">
+          <button type="button" class="btn-sm btn-remove" onclick="this.parentElement.remove()">✕</button>
+        </div>
+      </div>
+      <button type="button" class="btn-sm" onclick="addTarget()">+ 添加目标</button>
+
+      <h4 style="margin-top:20px;">GA 参数</h4>
+      <div class="form-row">
+        <label>种群大小</label><input type="number" id="ga_pop" value="200" min="20" max="1000">
+      </div>
+      <div class="form-row">
+        <label>迭代代数</label><input type="number" id="ga_gen" value="100" min="10" max="500">
+      </div>
+      <div class="form-row">
+        <label>交叉率</label><input type="number" id="ga_cr" value="0.8" step="0.05" min="0.1" max="1">
+      </div>
+      <div class="form-row">
+        <label>变异率</label><input type="number" id="ga_mr" value="0.1" step="0.01" min="0.01" max="0.5">
+      </div>
+      <div class="form-row">
+        <label>精英数</label><input type="number" id="ga_elite" value="5" min="1" max="20">
+      </div>
+
+      <button type="submit" class="btn-primary" id="opt-btn">🚀 开始优化</button>
+      <button type="button" class="btn-secondary" id="stop-btn" style="display:none;" onclick="stopOptimize()">⏹️ 停止</button>
+      <span id="opt-status" style="margin-left:12px;"></span>
+    </form>
+  </div>
+
+  <div class="right-panel">
+    <h3>📈 优化结果</h3>
+    <div id="progress-bar" style="display:none;background:#21262d;border-radius:4px;height:8px;margin:8px 0;">
+      <div id="progress-fill" style="background:#58a6ff;height:100%;border-radius:4px;width:0%;transition:width 0.3s;"></div>
+    </div>
+    <div id="opt-results" class="results-placeholder">
+      <p>设置目标后点击"开始优化"</p>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+let pollTimer = null;
+
+function addTarget() {
+  const tpl = document.querySelector('.target-row').cloneNode(true);
+  tpl.querySelectorAll('input').forEach(i => i.value = '');
+  document.getElementById('target-specs').appendChild(tpl);
+}
+
+document.getElementById('optimize-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const rows = document.querySelectorAll('.target-row');
+  const specs = [];
+  rows.forEach(r => {
+    const name = r.querySelector('.t-name').value.trim();
+    if (!name) return;
+    specs.push({
+      name,
+      type: r.querySelector('.t-type').value,
+      target: parseFloat(r.querySelector('.t-target').value) || null,
+      bounds: [parseFloat(r.querySelector('.t-low').value)||0, parseFloat(r.querySelector('.t-high').value)||100],
+      weight: parseFloat(r.querySelector('.t-weight').value) || 0.2
+    });
+  });
+  if (!specs.length) return alert('至少添加一个优化目标');
+
+  const gaConfig = {
+    pop_size: parseInt(document.getElementById('ga_pop').value) || 200,
+    n_generations: parseInt(document.getElementById('ga_gen').value) || 100,
+    crossover_rate: parseFloat(document.getElementById('ga_cr').value) || 0.8,
+    mutation_rate: parseFloat(document.getElementById('ga_mr').value) || 0.1,
+    elite_size: parseInt(document.getElementById('ga_elite').value) || 5
+  };
+
+  document.getElementById('opt-btn').disabled = true;
+  document.getElementById('opt-status').textContent = '启动中...';
+
+  try {
+    const resp = await fetch('/api/optimize', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({target_specs: specs, ga_config: gaConfig})
+    });
+    const {task_id} = await resp.json();
+    document.getElementById('opt-status').innerHTML = 'GA 运行中 (task: ' + task_id + ')';
+    document.getElementById('progress-bar').style.display = 'block';
+    document.getElementById('stop-btn').style.display = 'inline-block';
+
+    pollTimer = setInterval(() => pollResult(task_id), 1500);
+  } catch (err) {
+    document.getElementById('opt-status').textContent = '启动失败: ' + err.message;
+    document.getElementById('opt-btn').disabled = false;
+  }
+});
+
+async function pollResult(taskId) {
+  try {
+    const r = await fetch('/api/optimize/' + taskId + '/result');
+    if (r.status === 404) return; // still running
+
+    clearInterval(pollTimer);
+    const data = await r.json();
+    document.getElementById('progress-fill').style.width = '100%';
+    document.getElementById('opt-btn').disabled = false;
+    document.getElementById('stop-btn').style.display = 'none';
+    document.getElementById('opt-status').textContent = '✅ 完成 — 最优适应度: ' + data.best_fitness.toFixed(4);
+
+    let html = '<h4>🏆 最优配方</h4><table class="result-table"><tr><th>原料</th><th>浓度 (%)</th></tr>';
+    for (const [k, v] of Object.entries(data.best_concentrations)) {
+      html += '<tr><td>' + k + '</td><td><strong>' + v.toFixed(2) + '</strong></td></tr>';
+    }
+    html += '</table>';
+
+    html += '<h4 style="margin-top:16px;">🔧 最优工艺</h4><table class="result-table"><tr><th>参数</th><th>值</th></tr>';
+    for (const [k, v] of Object.entries(data.best_process)) {
+      html += '<tr><td>' + k + '</td><td><strong>' + v + '</strong></td></tr>';
+    }
+    html += '</table>';
+
+    html += '<h4 style="margin-top:16px;">📊 预测性能</h4><table class="result-table"><tr><th>指标</th><th>预测值</th></tr>';
+    for (let i = 0; i < data.target_names.length; i++) {
+      html += '<tr><td>' + data.target_names[i] + '</td><td><strong>' + data.best_predictions[i].toFixed(4) + '</strong></td></tr>';
+    }
+    html += '</table>';
+
+    if (data.history && data.history.length > 0) {
+      html += '<h4 style="margin-top:16px;">📈 收敛曲线</h4>';
+      html += '<div style="font-size:0.85em;color:#8b949e;">';
+      const h = data.history;
+      html += '初始: ' + h[0].best_fitness.toFixed(4) + ' → 最终: ' + h[h.length-1].best_fitness.toFixed(4);
+      html += ' (' + h.length + ' 代)';
+      html += '</div>';
+    }
+
+    document.getElementById('opt-results').innerHTML = html;
+  } catch (err) {
+    clearInterval(pollTimer);
+    document.getElementById('opt-status').textContent = '查询失败: ' + err.message;
+  }
+}
+
+function stopOptimize() {
+  clearInterval(pollTimer);
+  document.getElementById('opt-btn').disabled = false;
+  document.getElementById('stop-btn').style.display = 'none';
+  document.getElementById('opt-status').textContent = '⏹️ 已停止轮询';
+}
+</script>
+{% endblock %}

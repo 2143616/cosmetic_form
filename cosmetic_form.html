@@ -1,0 +1,1383 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>化妆品配方 AI 设计系统 — 设计思路文档</title>
+<style>
+  :root {
+    --bg: #0d1117;
+    --bg-card: #161b22;
+    --border: #30363d;
+    --text: #c9d1d9;
+    --text-dim: #8b949e;
+    --accent: #58a6ff;
+    --accent2: #3fb950;
+    --accent3: #d2a8ff;
+    --warn: #d29922;
+    --danger: #f85149;
+    --code-bg: #1c2128;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans CJK SC", "PingFang SC", "Microsoft YaHei", sans-serif;
+    background: var(--bg); color: var(--text);
+    line-height: 1.7; padding: 40px 20px; max-width: 1100px; margin: 0 auto;
+  }
+  h1 {
+    font-size: 2.2em; color: var(--accent); border-bottom: 2px solid var(--accent);
+    padding-bottom: 12px; margin-bottom: 8px;
+  }
+  h2 {
+    font-size: 1.5em; color: var(--accent2); margin: 40px 0 16px;
+    padding: 10px 16px; border-left: 4px solid var(--accent2); background: var(--bg-card);
+    border-radius: 0 6px 6px 0;
+  }
+  h3 {
+    font-size: 1.15em; color: var(--accent3); margin: 24px 0 10px;
+  }
+  h4 {
+    font-size: 1.0em; color: #f0c040; margin: 16px 0 8px;
+  }
+  p { margin: 8px 0; }
+  .subtitle { color: var(--text-dim); font-size: 1.1em; margin-bottom: 30px; }
+  .card {
+    background: var(--bg-card); border: 1px solid var(--border);
+    border-radius: 8px; padding: 20px 24px; margin: 16px 0;
+  }
+  table {
+    width: 100%; border-collapse: collapse; margin: 12px 0;
+    font-size: 0.92em;
+  }
+  th, td {
+    border: 1px solid var(--border); padding: 8px 12px; text-align: left;
+  }
+  th { background: #21262d; color: var(--accent); font-weight: 600; }
+  tr:hover td { background: #1c2128; }
+  code {
+    background: var(--code-bg); padding: 2px 6px; border-radius: 4px;
+    font-family: "Fira Code", "Cascadia Code", "Consolas", monospace;
+    font-size: 0.9em;
+  }
+  pre {
+    background: var(--code-bg); border: 1px solid var(--border);
+    border-radius: 8px; padding: 16px 20px; overflow-x: auto;
+    font-family: "Fira Code", "Cascadia Code", "Consolas", monospace;
+    font-size: 0.85em; line-height: 1.5;
+  }
+  .flow { display: flex; flex-wrap: wrap; gap: 12px; justify-content: center; margin: 20px 0; }
+  .flow-box {
+    background: var(--bg-card); border: 2px solid var(--accent);
+    border-radius: 8px; padding: 12px 18px; text-align: center;
+    min-width: 100px; font-weight: bold; color: var(--accent);
+  }
+  .flow-arrow { color: var(--accent2); font-size: 1.5em; align-self: center; }
+  ul, ol { margin: 8px 0 8px 24px; }
+  li { margin: 4px 0; }
+  .tag {
+    display: inline-block; padding: 2px 8px; border-radius: 4px;
+    font-size: 0.82em; margin: 2px; font-weight: 600;
+  }
+  .tag-in  { background: #1a3a5c; color: #58a6ff; }
+  .tag-out { background: #1a3c2a; color: #3fb950; }
+  .tag-proc{ background: #3a2a1a; color: #d29922; }
+  .note {
+    background: #1a2332; border-left: 4px solid var(--accent);
+    padding: 10px 16px; margin: 12px 0; border-radius: 0 6px 6px 0;
+  }
+  .warn {
+    background: #2a2210; border-left: 4px solid var(--warn);
+    padding: 10px 16px; margin: 12px 0; border-radius: 0 6px 6px 0;
+  }
+  .divider { border: none; border-top: 1px solid var(--border); margin: 30px 0; }
+  .toc a { color: var(--accent); text-decoration: none; }
+  .toc a:hover { text-decoration: underline; }
+  .toc { margin-left: 20px; }
+  .toc li { margin: 6px 0; }
+  .arch-svg { text-align: center; margin: 20px 0; }
+  .arch-svg pre { display: inline-block; text-align: left; background: transparent; border: none; padding: 12px; line-height: 1.2; }
+  .highlight { color: var(--accent); font-weight: 600; }
+  .highlight2 { color: var(--accent2); font-weight: 600; }
+</style>
+</head>
+<body>
+
+<h1>🧪 化妆品配方 AI 设计系统</h1>
+<p class="subtitle">基于大模型 + 遗传算法的智能配方优化平台 — 设计思路与架构文档</p>
+
+<!-- TOC -->
+<div class="card">
+  <h3>📑 目录</h3>
+  <ol class="toc">
+    <li><a href="#s1">项目背景与目标</a></li>
+    <li><a href="#s2">领域知识调研 — 化妆品配方参数体系</a></li>
+    <li><a href="#s3">技术方案调研 — AI 配方设计现状</a></li>
+    <li><a href="#s4">系统总体架构</a></li>
+    <li><a href="#s5">训练特征（输入参数）设计</a></li>
+    <li><a href="#s6">优化目标（输出参数）设计</a></li>
+    <li><a href="#s7">大模型预测引擎</a></li>
+    <li><a href="#s8">遗传算法 + 轮盘赌优化器</a></li>
+    <li><a href="#s9">自定义输入/输出参数机制</a></li>
+    <li><a href="#s10">FastAPI 交互界面设计</a></li>
+    <li><a href="#s11">数据流与处理管线</a></li>
+    <li><a href="#s12">项目实施路线图</a></li>
+    <li><a href="#s13">参考文献与数据源</a></li>
+  </ol>
+</div>
+
+<!-- SECTION 1 -->
+<h2 id="s1">1. 项目背景与目标</h2>
+
+<div class="card">
+  <h3>1.1 行业痛点</h3>
+  <p>传统化妆品配方研发高度依赖配方师的<strong>经验试错</strong>，一个成熟配方通常需要数月甚至数年的反复实验。核心痛点包括：</p>
+  <ul>
+    <li><strong>试错成本高</strong>：每次实验耗费原料、人力、时间</li>
+    <li><strong>知识传承难</strong>：配方经验集中在少数资深工程师脑中</li>
+    <li><strong>多目标冲突</strong>：肤感 vs 稳定性，功效 vs 温和性，难以同时优化</li>
+    <li><strong>组合爆炸</strong>：n 种原料 × 每种浓度范围 → 搜索空间巨大</li>
+  </ul>
+
+  <h3>1.2 项目目标</h3>
+  <p>构建一个<strong>数据驱动的智能配方设计平台</strong>，实现：</p>
+  <ol>
+    <li><span class="highlight">正向预测</span>：给定原料配比 + 工艺参数 → 预测成品的各项性能指标</li>
+    <li><span class="highlight">反向优化</span>：给定目标性能指标 → 利用遗传算法自动搜索最优配方</li>
+    <li><span class="highlight">参数自定义</span>：支持用户灵活定义输入/输出参数，适配不同产品类型</li>
+    <li><span class="highlight">Web 交互界面</span>：通过 FastAPI 提供友好的操作界面</li>
+  </ol>
+</div>
+
+<!-- SECTION 2 -->
+<h2 id="s2">2. 领域知识调研 — 化妆品配方参数体系</h2>
+
+<div class="card">
+  <h3>2.1 化妆品产品分类</h3>
+  <table>
+    <tr><th>类别</th><th>典型产品</th><th>配方复杂度</th></tr>
+    <tr><td>护肤类</td><td>面霜(Cream)、乳液(Lotion)、精华(Serum)、凝胶(Gel)</td><td>⭐⭐⭐⭐ 高（乳化体系）</td></tr>
+    <tr><td>清洁类</td><td>洁面乳、卸妆油、沐浴露、洗发水</td><td>⭐⭐⭐ 中（表面活性剂体系）</td></tr>
+    <tr><td>防晒类</td><td>防晒霜、防晒喷雾、BB霜</td><td>⭐⭐⭐⭐ 高（UV 过滤剂体系）</td></tr>
+    <tr><td>彩妆类</td><td>粉底液、口红、眼影、腮红</td><td>⭐⭐⭐⭐⭐ 极高（色粉分散体系）</td></tr>
+    <tr><td>发用类</td><td>护发素、定型喷雾、染发剂</td><td>⭐⭐⭐ 中</td></tr>
+    <tr><td>香水类</td><td>香水、香体喷雾</td><td>⭐⭐ 低（溶液体系）</td></tr>
+  </table>
+
+  <h3>2.2 输入参数体系（训练特征）</h3>
+  <p>以下参数分类来源于化妆品科学文献（<em>Cosmetic Science and Technology</em>, Elsevier; <em>Harry's Cosmeticology</em>; MDPI <em>Cosmetics</em> 期刊）的总结：</p>
+
+  <h4>A. 原料组成 (Ingredient Composition)</h4>
+  <table>
+    <tr><th>功能类别</th><th>示例原料</th><th>典型用量范围 (%)</th><th>特征编码方式</th></tr>
+    <tr><td>水相 (Aqueous Phase)</td><td>去离子水、花水、植物提取液</td><td>50–90</td><td>连续值 (0–100%)</td></tr>
+    <tr><td>油相 (Oil Phase)</td><td>矿物油、硅油、角鲨烷、植物油</td><td>5–30</td><td>连续值</td></tr>
+    <tr><td>乳化剂 (Emulsifier)</td><td>甘油硬脂酸酯、鲸蜡醇磷酸酯钾</td><td>1–8</td><td>连续值 + HLB 值</td></tr>
+    <tr><td>增稠剂 (Thickener)</td><td>卡波姆、黄原胶、纤维素</td><td>0.1–2</td><td>连续值 + 类别OneHot</td></tr>
+    <tr><td>保湿剂 (Humectant)</td><td>甘油、丁二醇、透明质酸、海藻糖</td><td>2–15</td><td>连续值</td></tr>
+    <tr><td>防腐剂 (Preservative)</td><td>苯氧乙醇、对羟基苯乙酮、乙基己基甘油</td><td>0.2–1.0</td><td>连续值 + 抑菌谱编码</td></tr>
+    <tr><td>活性物 (Active)</td><td>烟酰胺、维生素C、视黄醇、胜肽</td><td>0.01–5</td><td>连续值 + 分子量 + LogP</td></tr>
+    <tr><td>pH 调节剂</td><td>柠檬酸、三乙醇胺、氢氧化钠</td><td>0.01–2</td><td>连续值</td></tr>
+    <tr><td>螯合剂 (Chelator)</td><td>EDTA-2Na、植酸钠</td><td>0.01–0.2</td><td>连续值</td></tr>
+    <tr><td>香精/色素</td><td>香精、CI 色粉</td><td>0.001–1</td><td>连续值</td></tr>
+    <tr><td>防晒剂 (UV Filter)</td><td>二氧化钛、OMC、阿伏苯宗</td><td>1–25</td><td>连续值 + 吸收波长编码</td></tr>
+    <tr><td>抗氧化剂</td><td>维生素E、BHT、阿魏酸</td><td>0.01–1</td><td>连续值</td></tr>
+  </table>
+
+  <h4>B. 原料理化性质编码 (Ingredient Property Encoding)</h4>
+  <p>每种原料除了浓度外，还具有内在的物理化学性质，这些应作为附加特征输入模型：</p>
+  <table>
+    <tr><th>性质</th><th>说明</th><th>数据类型</th></tr>
+    <tr><td>HLB 值</td><td>亲水亲油平衡值，决定乳化类型 (O/W vs W/O)</td><td>float (0–20)</td></tr>
+    <tr><td>分子量 (MW)</td><td>影响渗透性和稳定性</td><td>float (Da)</td></tr>
+    <tr><td>LogP</td><td>油水分配系数，表征亲脂性</td><td>float (-3 ~ 10)</td></tr>
+    <tr><td>熔点/凝固点</td><td>影响配方热稳定性</td><td>float (°C)</td></tr>
+    <tr><td>粘度 (原料)</td><td>原料自身粘度</td><td>float (cP)</td></tr>
+    <tr><td>折射率 (RI)</td><td>影响产品光泽度</td><td>float</td></tr>
+    <tr><td>表面张力</td><td>影响铺展性和肤感</td><td>float (mN/m)</td></tr>
+    <tr><td>离子性</td><td>阴离子/阳离子/非离子/两性</td><td>OneHot × 4</td></tr>
+    <tr><td>原料来源</td><td>天然/合成/半合成</td><td>OneHot × 3</td></tr>
+  </table>
+
+  <h4>C. 工艺参数 (Process Parameters)</h4>
+  <table>
+    <tr><th>参数</th><th>范围</th><th>说明</th></tr>
+    <tr><td>水相加热温度</td><td>70–85 °C</td><td>确保固体原料完全溶解</td></tr>
+    <tr><td>油相加热温度</td><td>70–85 °C</td><td>熔化固体油酯和乳化剂</td></tr>
+    <tr><td>乳化温度</td><td>60–80 °C</td><td>两相混合时的温度</td></tr>
+    <tr><td>均质速度</td><td>1000–10000 RPM</td><td>均质机转速，影响粒径分布</td></tr>
+    <tr><td>均质时间</td><td>1–30 min</td><td>乳化剪切时间</td></tr>
+    <tr><td>搅拌速度 (降温)</td><td>50–300 RPM</td><td>锚式搅拌桨转速</td></tr>
+    <tr><td>冷却速率</td><td>0.5–3 °C/min</td><td>控制结晶和结构形成</td></tr>
+    <tr><td>加料顺序</td><td>有序序列</td><td>活性物热敏性要求后期加入</td></tr>
+    <tr><td>pH 终点</td><td>4.0–8.0</td><td>最终产品 pH</td></tr>
+    <tr><td>陈化时间</td><td>24–72 h</td><td>后处理稳定化</td></tr>
+  </table>
+
+  <h3>2.3 输出参数体系（优化目标）</h3>
+  <p>以下参数来源于化妆品行业标准（QB/T 1857、GB/T 29665、ISO 22716）及学术文献：</p>
+
+  <h4>A. 物理性能 (Physical Properties)</h4>
+  <table>
+    <tr><th>指标</th><th>测试方法</th><th>典型范围</th><th>优化方向</th></tr>
+    <tr><td>粘度 (Viscosity)</td><td>Brookfield 旋转粘度计</td><td>500–50000 cP</td><td>根据产品类型设定目标</td></tr>
+    <tr><td>硬度 (Hardness)</td><td>质构仪穿刺测试</td><td>10–500 g</td><td>棒状产品需求</td></tr>
+    <tr><td>铺展性 (Spreadability)</td><td>平行板法 / 感官评价</td><td>1–10 (评分)</td><td>最大化</td></tr>
+    <tr><td>触变性 (Thixotropy)</td><td>触变环面积</td><td>变化率</td><td>根据需求</td></tr>
+    <tr><td>粒径 D50</td><td>激光粒度仪</td><td>0.1–10 μm</td><td>最小化（更细腻）</td></tr>
+    <tr><td>密度 (Density)</td><td>比重瓶</td><td>0.9–1.1 g/cm³</td><td>参考值</td></tr>
+  </table>
+
+  <h4>B. 稳定性 (Stability)</h4>
+  <table>
+    <tr><th>指标</th><th>测试方法</th><th>评分</th><th>优化方向</th></tr>
+    <tr><td>离心稳定性</td><td>3000 RPM × 30 min</td><td>0–100% (分离率)</td><td>最小化</td></tr>
+    <tr><td>耐热稳定性</td><td>40–50°C × 1–3 月</td><td>0–5 (分级)</td><td>最小化变化</td></tr>
+    <tr><td>耐寒稳定性</td><td>-5 ~ -18°C × 1 月</td><td>0–5 (分级)</td><td>最小化变化</td></tr>
+    <tr><td>冻融循环</td><td>-18°C ↔ RT × 3–5 cycles</td><td>0–5</td><td>最小化变化</td></tr>
+    <tr><td>光照稳定性</td><td>UV/日光灯照射</td><td>ΔE 色差</td><td>最小化</td></tr>
+    <tr><td>微生物挑战</td><td>CTFA/EP 标准</td><td>Pass/Fail</td><td>Pass</td></tr>
+  </table>
+
+  <h4>C. 感官性能 (Sensory Properties)</h4>
+  <table>
+    <tr><th>指标</th><th>评价维度</th><th>评分</th><th>优化方向</th></tr>
+    <tr><td>吸收速度 (Absorption)</td><td>涂抹至消失的时间</td><td>1–10</td><td>目标值</td></tr>
+    <tr><td>油腻感 (Grease)</td><td>残留油膜感</td><td>1–10 (越低越好)</td><td>最小化</td></tr>
+    <tr><td>黏腻感 (Stickiness)</td><td>指腹黏连感</td><td>1–10</td><td>最小化</td></tr>
+    <tr><td>滑爽感 (Silkiness)</td><td>涂抹顺滑度</td><td>1–10</td><td>最大化</td></tr>
+    <tr><td>滋润感 (Moisturization)</td><td>使用后皮肤水润感</td><td>1–10</td><td>最大化</td></tr>
+    <tr><td>清爽感 (Freshness)</td><td>使用后清爽程度</td><td>1–10</td><td>根据产品定位</td></tr>
+    <tr><td>成膜感 (Film-forming)</td><td>皮肤表面残留膜感</td><td>1–10</td><td>根据产品类型</td></tr>
+    <tr><td>香味持久性</td><td>留香时间</td><td>h</td><td>根据需求</td></tr>
+  </table>
+
+  <h4>D. 功效指标 (Efficacy)</h4>
+  <table>
+    <tr><th>指标</th><th>测试方法</th><th>优化方向</th></tr>
+    <tr><td>SPF 值</td><td>体外/体内 SPF 测试 (ISO 24444)</td><td>目标值 / 最大化</td></tr>
+    <tr><td>UVA 防护 (PA)</td><td>PPD 法 (ISO 24442)</td><td>最大化</td></tr>
+    <tr><td>保湿率</td><td>Corneometer 角质层水分测定</td><td>最大化</td></tr>
+    <tr><td>经皮水分流失 (TEWL)</td><td>Tewameter</td><td>最小化</td></tr>
+    <tr><td>美白功效</td><td>黑色素指数变化率</td><td>最大化降低</td></tr>
+    <tr><td>抗皱功效</td><td>皮肤弹性 / 皱纹深度变化</td><td>目标值</td></tr>
+    <tr><td>活性物透皮率</td><td>Franz 扩散池</td><td>目标范围</td></tr>
+  </table>
+
+  <h4>E. 安全与合规 (Safety & Compliance)</h4>
+  <table>
+    <tr><th>指标</th><th>说明</th></tr>
+    <tr><td>刺激指数 (HET-CAM / 斑贴)</td><td>0–21 分，越低越温和</td></tr>
+    <tr><td>致粉刺性 (Comedogenicity)</td><td>0–5 分级</td></tr>
+    <tr><td>致敏性 (Sensitization)</td><td>HRIPT 测试</td></tr>
+    <tr><td>原料合规性</td><td>是否符合《化妆品安全技术规范》(2015) / EU 1223/2009</td></tr>
+  </table>
+</div>
+
+<!-- SECTION 3 -->
+<h2 id="s3">3. 技术方案调研 — AI 配方设计现状</h2>
+
+<div class="card">
+  <h3>3.1 文献调研摘要</h3>
+
+  <p>通过对学术文献的调研（arXiv, MDPI Cosmetics, Journal of Cosmetic Science, Semantic Scholar），
+  当前 AI 化妆品配方设计领域的主流方法包括：</p>
+
+  <table>
+    <tr><th>方法</th><th>代表工作</th><th>核心思路</th><th>局限性</th></tr>
+    <tr>
+      <td><strong>ML 回归预测</strong></td>
+      <td>随机森林 / XGBoost 预测乳化体稳定性</td>
+      <td>将配方参数作为特征，稳定性指标作为标签训练回归模型</td>
+      <td>无法处理多目标冲突；需要大量标注数据</td>
+    </tr>
+    <tr>
+      <td><strong>深度学习</strong></td>
+      <td>GNN (图神经网络) 建模分子-配方关系</td>
+      <td>用图结构表示原料分子，通过 GNN 预测成品理化性质</td>
+      <td>需要分子结构数据，计算量大</td>
+    </tr>
+    <tr>
+      <td><strong>高斯过程 (GP)</strong></td>
+      <td>Bayesian Optimization 优化唇膏硬度/熔点</td>
+      <td>GP 作为 surrogate model + 采集函数指导实验设计</td>
+      <td>高维空间效果下降；纯序列决策慢</td>
+    </tr>
+    <tr>
+      <td><strong>遗传算法 (GA)</strong></td>
+      <td>多目标 GA 优化面霜感官 + 稳定性 (MDPI Cosmetics 2023)</td>
+      <td>将配方编码为染色体，以适应度函数驱动进化</td>
+      <td>Fitness 计算依赖实验，成本高</td>
+    </tr>
+    <tr>
+      <td><strong>ML + GA 混合 (推荐⭐)</strong></td>
+      <td>
+        航空燃料配方优化 (arXiv:2606.11099 — 2025)<br>
+        药物制剂辅料优化 (J. Pharm. Sci.)
+      </td>
+      <td>
+        Step 1: ML 建立 surrogate model（配方 → 性能）<br>
+        Step 2: GA 在 surrogate model 上快速评估/进化<br>
+        Step 3: 最优候选验证
+      </td>
+      <td>ML 模型误差会传导到 GA</td>
+    </tr>
+  </table>
+
+  <h3>3.2 调研结论 — 选择 ML + GA 混合方案</h3>
+  <p>综合调研结果，<strong>ML 回归预测 + 遗传算法优化</strong>的混合方案是最优选择，理由：</p>
+  <ol>
+    <li><strong>ML surrogate model</strong> 替代昂贵实验，使 GA 能在秒级完成成千上万次适应度评估</li>
+    <li><strong>遗传算法</strong>天然适合组合优化（配方本质是浓度组合），支持约束处理（总量=100%）</li>
+    <li><strong>轮盘赌选择</strong>保持种群多样性，避免过早收敛到局部最优</li>
+    <li>航空燃料配方 (arXiv:2606.11099) 已验证该方案在类似问题上的有效性</li>
+    <li>用户可自定义参数，ML 模型可重新训练，系统具备通用性</li>
+  </ol>
+
+  <div class="note">
+    <strong>📌 参考论文 (arXiv:2606.11099) 核心思路：</strong><br>
+    "The Fuel Optimizer: A Data-Driven Numerical Framework for Formulation of Aviation Turbine Fuel"<br>
+    使用 surrogate model (ML) 预测燃料排放物 → 遗传算法搜索最优燃料组分组合 → 
+    约束包括物性标准 + 组分限制 → 最优候选经反应器模拟验证。<br>
+    <strong>我们的系统遵循相同的架构，将其适配到化妆品配方领域。</strong>
+  </div>
+</div>
+
+<!-- SECTION 4 -->
+<h2 id="s4">4. 系统总体架构</h2>
+
+<div class="card">
+  <h3>4.1 架构总览</h3>
+  <div class="arch-svg">
+  <pre style="font-size:0.75em; line-height:1.3;">
+┌─────────────────────────────────────────────────────────────────────┐
+│                    FastAPI Web 交互界面                              │
+│  ┌──────────────┐  ┌──────────────┐  ┌──────────────────────────┐  │
+│  │ 配方正向预测  │  │ 配方反向优化  │  │ 参数自定义管理            │  │
+│  │ (Predict)    │  │ (Optimize)   │  │ (Config)                 │  │
+│  └──────┬───────┘  └──────┬───────┘  └────────────┬─────────────┘  │
+└─────────┼─────────────────┼───────────────────────┼────────────────┘
+          │                 │                       │
+          ▼                 ▼                       ▼
+┌─────────────────────────────────────────────────────────────────────┐
+│                      核心引擎层 (Core Engine)                        │
+│                                                                     │
+│  ┌──────────────────────┐    ┌─────────────────────────────────┐   │
+│  │  ML 预测引擎           │    │  遗传算法优化器                   │   │
+│  │  (Prediction Engine)  │    │  (GA Optimizer)                 │   │
+│  │                      │    │                                 │   │
+│  │  - 特征工程 Pipeline  │    │  - 种群初始化                    │   │
+│  │  - 多输出回归模型     │◄───│  - 适应度评估 (调用 ML Engine)   │   │
+│  │  - 模型热更新         │    │  - 轮盘赌选择                    │   │
+│  │                      │    │  - 交叉/变异算子                  │   │
+│  └──────────┬───────────┘    │  - 约束处理                      │   │
+│             │                │  - Pareto 前沿提取               │   │
+│             │                └─────────────────────────────────┘   │
+│             │                                                       │
+│  ┌──────────▼───────────────────────────────────────────────────┐  │
+│  │              参数配置管理器 (Parameter Config Manager)         │  │
+│  │  - 输入/输出参数的 Schema 定义 (JSON Schema)                    │  │
+│  │  - 参数约束规则 (bounds, constraints, dependencies)            │  │
+│  │  - 配方模板管理                                                │  │
+│  └──────────────────────────────────────────────────────────────┘  │
+└─────────────────────────────────────────────────────────────────────┘
+          │
+          ▼
+┌─────────────────────────────────────────────────────────────────────┐
+│                      数据层 (Data Layer)                             │
+│                                                                     │
+│  ┌───────────────┐  ┌───────────────┐  ┌───────────────────────┐  │
+│  │ 配方数据库     │  │ 原料属性库     │  │ 模型仓库               │  │
+│  │ (SQLite/      │  │ (Ingredient    │  │ (Model Registry)      │  │
+│  │  PostgreSQL)  │  │  Properties)   │  │                       │  │
+│  │               │  │               │  │  - 训练数据版本管理    │  │
+│  │ - 训练数据集  │  │ - HLB, MW,     │  │  - 模型版本管理        │  │
+│  │ - 配方历史    │  │   LogP 等      │  │  - A/B 测试            │  │
+│  │ - 实验结果    │  │ - 合规性信息   │  │                       │  │
+│  └───────────────┘  └───────────────┘  └───────────────────────┘  │
+└─────────────────────────────────────────────────────────────────────┘
+  </pre>
+  </div>
+
+  <h3>4.2 技术栈选型</h3>
+  <table>
+    <tr><th>层次</th><th>技术选型</th><th>理由</th></tr>
+    <tr><td>Web 框架</td><td>FastAPI + Jinja2 模板</td><td>高性能异步、自动 OpenAPI 文档、Python 生态</td></tr>
+    <tr><td>ML 框架</td><td>scikit-learn / XGBoost / PyTorch</td><td>从简单到复杂可渐进升级</td></tr>
+    <tr><td>数值计算</td><td>NumPy, Pandas</td><td>配方数据处理和特征工程</td></tr>
+    <tr><td>遗传算法</td><td>自实现 (基于 NumPy)</td><td>灵活性高，便于集成约束和自定义算子</td></tr>
+    <tr><td>数据库</td><td>SQLite (开发) / PostgreSQL (生产)</td><td>配方结构化数据存储</td></tr>
+    <tr><td>前端</td><td>Jinja2 + HTMX + Tailwind CSS</td><td>轻量级，无需前后端分离</td></tr>
+    <tr><td>可视化</td><td>Plotly.js (前端) + Matplotlib (后端)</td><td>交互式图表 + 静态报告</td></tr>
+    <tr><td>部署</td><td>Uvicorn + Nginx</td><td>高性能 ASGI 服务器</td></tr>
+  </table>
+</div>
+
+<!-- SECTION 5 -->
+<h2 id="s5">5. 训练特征（输入参数）设计</h2>
+
+<div class="card">
+  <h3>5.1 特征工程 Pipeline</h3>
+
+  <p>输入参数通过三级编码转换为 ML 模型可用的数值特征向量：</p>
+
+  <pre>
+原始配方输入                    特征向量 (固定维度)
+┌─────────────────┐           ┌────────────────────────┐
+│ 原料A: 5.0%     │  Level 1  │ f_conc_A: 0.050        │
+│ 原料B: 3.0%     │ ────────► │ f_conc_B: 0.030        │
+│ 原料C: 10.0%    │  浓度编码  │ f_conc_C: 0.100        │
+│ ...             │           │ ...                    │
+│                 │  Level 2  │                        │
+│ 工艺: 75°C      │ ────────► │ f_hlb_weighted: 8.2    │
+│ 均质: 5000RPM   │  性质编码  │ f_logp_weighted: 0.35  │
+│ pH: 5.5         │           │ f_mw_avg: 342.1        │
+└─────────────────┘           │ ...                    │
+                              │  Level 3               │
+                              │ ────────► │ f_temp_water: 75.0     │
+                              │  工艺编码  │ f_temp_oil: 78.0       │
+                              │           │ f_homo_speed: 5000     │
+                              │           │ f_homo_time: 10        │
+                              │           │ f_pH_target: 5.5       │
+                              └────────────────────────────────────┘
+  </pre>
+
+  <h3>5.2 特征编码策略</h3>
+
+  <h4>Level 1 — 浓度编码 (Concentration Encoding)</h4>
+  <ul>
+    <li>每种原料的浓度作为独立特征（占配方百分比），归一化到 [0, 1]</li>
+    <li>未使用的原料特征值为 0</li>
+    <li><strong>约束</strong>：所有原料浓度之和 = 1.0（100%），超出/不足自动归一化</li>
+  </ul>
+
+  <h4>Level 2 — 加权性质编码 (Weighted Property Encoding)</h4>
+  <p>原料的理化性质按浓度加权求和，得到配方的整体性质：</p>
+  <pre>
+加权HLB = Σ(HLB_i × conc_i)     # 反映乳化体系倾向性
+加权LogP = Σ(LogP_i × conc_i)   # 反映整体亲脂性
+平均MW = Σ(MW_i × conc_i)       # 反映分子大小分布
+离子性分布 = Σ(ionicity_i × conc_i)  # OneHot 加权
+油相比 = Σ(conc_i | i ∈ oil_phase)  # 油相总比例
+水相比 = Σ(conc_i | i ∈ water_phase)
+乳化剂比 = Σ(conc_i | i ∈ emulsifier)
+活性物总浓度 = Σ(conc_i | i ∈ active)
+增稠剂总浓度 = Σ(conc_i | i ∈ thickener)
+  </pre>
+
+  <h4>Level 3 — 工艺参数编码 (Process Encoding)</h4>
+  <ul>
+    <li>连续参数（温度、转速等）直接使用或归一化</li>
+    <li>离散参数（加料顺序等）使用 OneHot 或序号编码</li>
+  </ul>
+
+  <h3>5.3 特征向量维度</h3>
+  <table>
+    <tr><th>编码级别</th><th>典型维度</th><th>说明</th></tr>
+    <tr><td>Level 1 (浓度)</td><td>N_ingredients (可配, 比如50–200)</td><td>取决于原料库大小</td></tr>
+    <tr><td>Level 2 (加权性质)</td><td>~15–30</td><td>固定维度，不随原料数变化</td></tr>
+    <tr><td>Level 3 (工艺)</td><td>~10–15</td><td>固定维度</td></tr>
+    <tr><td><strong>总计</strong></td><td><strong>75–250</strong></td><td>可通过 PCA 降维</td></tr>
+  </table>
+
+  <div class="note">
+    <strong>💡 设计考量：</strong>Level 1 特征维度过高（每原料一个特征），
+    但极其稀疏。建议 <strong>混合使用 Level 2 + Level 3</strong> 作为模型主输入（~30–45 维），
+    在数据充足时加入 Level 1。对于小样本场景，Level 2 编码具有更好的泛化能力。
+  </div>
+</div>
+
+<!-- SECTION 6 -->
+<h2 id="s6">6. 优化目标（输出参数）设计</h2>
+
+<div class="card">
+  <h3>6.1 多目标优化问题建模</h3>
+  <p>化妆品配方优化本质是一个 <strong>多目标优化问题 (MOP, Multi-Objective Optimization Problem)</strong>：</p>
+
+  <pre>
+目标函数向量:  Y = [y₁, y₂, ..., yₘ] = f(x)  = ML_model([conc₁, conc₂, ..., proc_params])
+
+x = [conc₁, conc₂, ..., concₙ, proc₁, ..., procₖ]  ← 决策变量（输入）
+Y = [viscosity, stability, spreadability, ...]     ← 目标变量（输出）
+
+约束条件:
+  - Σ concᵢ = 1.0
+  - concᵢ ∈ [minᵢ, maxᵢ]
+  - yⱼ 接近 targetⱼ 或 最大化/最小化
+  - 安全合规约束
+  </pre>
+
+  <h3>6.2 适应度函数设计 (Fitness Function)</h3>
+  <p>将多个优化目标聚合为单一适应度值，指导遗传算法搜索：</p>
+
+  <pre>
+Fitness(x) = Σ wⱼ × scoreⱼ(ŷⱼ)
+
+
+其中:
+  ŷⱼ = ML_model.predict(x)ⱼ    ← ML 预测的第 j 个输出
+
+  scoreⱼ(ŷⱼ) =                 ← 单目标评分函数
+
+    ┌─ 目标值型: 1 − |ŷⱼ − targetⱼ| / rangeⱼ    (越接近目标越好)
+    │              例如: 目标粘度 8000 cP，范围 [500, 50000]
+    │
+    ├─ 最大化型: (ŷⱼ − minⱼ) / (maxⱼ − minⱼ)     (越大越好)
+    │              例如: 铺展性、保湿率、SPF
+    │
+    └─ 最小化型: 1 − (ŷⱼ − minⱼ) / (maxⱼ − minⱼ) (越小越好)
+                   例如: 油腻感、TEWL、刺激指数
+
+  wⱼ = 用户可配置的权重，Σ wⱼ = 1.0
+  </pre>
+
+  <h3>6.3 Pareto 多目标优化（高级）</h3>
+  <p>当目标之间存在冲突时（如：高 SPF vs 清爽肤感），使用 Pareto 前沿方法：</p>
+  <ul>
+    <li><strong>NSGA-II 算法</strong>：非支配排序遗传算法，保留非支配解集</li>
+    <li><strong>Pareto 前沿可视化</strong>：2D/3D 散点图展示权衡关系</li>
+    <li>用户从 Pareto 解集中人工选择最偏好的配方</li>
+  </ul>
+
+  <div class="note">
+    <strong>📌 初期建议</strong>：先实现加权求和 (Weighted Sum) 适应度函数，<br>
+    后续升级到 NSGA-II 完整 Pareto 优化。<br>
+    加权求和的优点：实现简单、单解输出、权重直观可解释。
+  </div>
+</div>
+
+<!-- SECTION 7 -->
+<h2 id="s7">7. 大模型预测引擎</h2>
+
+<div class="card">
+  <h3>7.1 模型架构选型</h3>
+  <p>根据数据量和任务复杂度，推荐三级模型升级路径：</p>
+
+  <table>
+    <tr><th>阶段</th><th>模型</th><th>适用场景</th><th>优点</th><th>缺点</th></tr>
+    <tr>
+      <td><strong>V1 基线</strong></td>
+      <td>XGBoost 多输出回归<br>(MultiOutputRegressor)</td>
+      <td>数据量 100–1000 条配方</td>
+      <td>训练快、可解释、小样本效果好</td>
+      <td>表达力有限</td>
+    </tr>
+    <tr>
+      <td><strong>V2 增强</strong></td>
+      <td>神经网络 MLP<br>(Multi-task NN)</td>
+      <td>数据量 1000–10000 条</td>
+      <td>共享特征表示、灵活架构</td>
+      <td>需要更多数据、调参复杂</td>
+    </tr>
+    <tr>
+      <td><strong>V3 深度</strong></td>
+      <td>Transformer / GNN<br>(Attention-based / Graph)</td>
+      <td>数据量 >10000 条 + 原料分子信息</td>
+      <td>最强表达力、处理复杂相互作用</td>
+      <td>需要大量数据、训练资源大</td>
+    </tr>
+  </table>
+
+  <h3>7.2 V1 基线模型详设 (XGBoost MultiOutput)</h3>
+
+  <pre>
+from sklearn.multioutput import MultiOutputRegressor
+from xgboost import XGBRegressor
+
+# 模型定义
+base_model = XGBRegressor(
+    n_estimators=200,
+    max_depth=6,
+    learning_rate=0.05,
+    subsample=0.8,
+    colsample_bytree=0.8,
+    objective='reg:squarederror',
+    random_state=42
+)
+
+model = MultiOutputRegressor(base_model)
+
+# 训练
+# X: (n_samples, n_features)  ← 特征矩阵（编码后的配方参数）
+# Y: (n_samples, n_targets)   ← 目标矩阵（多输出性能指标）
+model.fit(X_train, Y_train)
+
+# 推理
+Y_pred = model.predict(X_new)  # 一次性预测所有输出指标
+  </pre>
+
+  <h3>7.3 模型评估指标</h3>
+  <table>
+    <tr><th>指标</th><th>公式</th><th>说明</th></tr>
+    <tr><td>R² Score (每个输出)</td><td>1 − SS_res / SS_tot</td><td>解释方差比例，越接近 1 越好</td></tr>
+    <tr><td>MAE (Mean Absolute Error)</td><td>Σ|yᵢ − ŷᵢ| / n</td><td>预测误差绝对值平均</td></tr>
+    <tr><td>RMSE</td><td>√(Σ(yᵢ − ŷᵢ)² / n)</td><td>对大误差惩罚更大</td></tr>
+    <tr><td>MAPE</td><td>Σ|(yᵢ − ŷᵢ)/yᵢ| / n × 100%</td><td>百分比误差（注意 y=0 时）</td></tr>
+  </table>
+
+  <h3>7.4 模型不确定性估计</h3>
+  <p>对于高风险配方预测（如安全性指标），需要不确定性量化：</p>
+  <ul>
+    <li><strong>Ensemble 方法</strong>：训练 5-10 个模型，预测均值为结果，标准差为不确定性</li>
+    <li><strong>Quantile Regression</strong>：预测分位数区间 [P10, P90]</li>
+    <li>不确定性过高时，标记配方为"需实验验证"</li>
+  </ul>
+
+  <h3>7.5 模型管理与热更新</h3>
+  <ul>
+    <li>模型保存为 <code>.pkl</code> 或 <code>.json</code>（XGBoost 原生格式）</li>
+    <li>版本管理：<code>model_v1.0_20260713.pkl</code></li>
+    <li>FastAPI <code>startup</code> 事件加载模型到内存</li>
+    <li>提供 <code>POST /api/model/reload</code> 接口实现不停机热更新</li>
+    <li>新实验数据定期追加训练集，触发模型重训练 → 评估 → 部署</li>
+  </ul>
+</div>
+
+<!-- SECTION 8 -->
+<h2 id="s8">8. 遗传算法 + 轮盘赌优化器</h2>
+
+<div class="card">
+  <h3>8.1 染色体编码</h3>
+  <p>每个配方被编码为一个染色体（实数向量）：</p>
+  <pre>
+Chromosome = [conc₁, conc₂, ..., concₙ, temp_water, temp_oil, ..., pH_target]
+
+长度 = N_ingredients + N_process_params
+
+每个基因 ∈ [lower_bound, upper_bound]
+约束: Σ concᵢ = 1.0  (配方归一化约束)
+  </pre>
+
+  <h3>8.2 种群初始化</h3>
+  <pre>
+def initialize_population(pop_size, n_genes, bounds, known_recipes=None):
+    """
+    初始化种群，混合随机生成 + 已知优质配方
+    """
+    population = []
+
+    # 1) 随机生成 (90%)
+    for _ in range(int(pop_size * 0.9)):
+        individual = []
+        for (low, high) in bounds:
+            gene = np.random.uniform(low, high)
+            individual.append(gene)
+        # 归一化浓度部分
+        individual = normalize_concentrations(individual)
+        population.append(individual)
+
+    # 2) 注入已知优质配方 (10%) — 精英初始
+    if known_recipes:
+        for recipe in known_recipes[:int(pop_size * 0.1)]:
+            population.append(encode_recipe(recipe))
+
+    return population
+  </pre>
+
+  <h3>8.3 适应度评估 (调用 ML 引擎)</h3>
+  <pre>
+def evaluate_fitness(population, ml_engine, target_profiles, weights):
+    """
+    对种群中每个个体计算适应度
+    """
+    X = np.array(population)  # (pop_size, n_features)
+    
+    # 批量调用 ML 模型预测所有输出
+    Y_pred = ml_engine.predict(X)  # (pop_size, n_targets)
+    
+    fitness_scores = []
+    for i in range(len(population)):
+        score = 0
+        for j, target in enumerate(target_profiles):
+            # 根据每个输出目标的类型计算评分
+            score += weights[j] * compute_single_score(
+                Y_pred[i, j], target
+            )
+        fitness_scores.append(score)
+    
+    return np.array(fitness_scores)
+  </pre>
+
+  <h3>8.4 轮盘赌选择 (Roulette Wheel Selection)</h3>
+  <p>适应度越高的个体被选中概率越大，但适应度低的个体也有机会生存（保持多样性）：</p>
+
+  <pre>
+def roulette_wheel_select(population, fitness, n_select):
+    """
+    轮盘赌选择算法
+    P(选中个体i) = fitness[i] / Σ fitness
+    """
+    # 处理负适应度（如果存在）
+    min_fit = np.min(fitness)
+    if min_fit < 0:
+        fitness = fitness - min_fit + 1e-8
+    
+    total_fitness = np.sum(fitness)
+    probabilities = fitness / total_fitness  # 选择概率
+    
+    # 累积概率分布
+    cumulative_probs = np.cumsum(probabilities)
+    
+    selected = []
+    for _ in range(n_select):
+        r = np.random.random()  # [0, 1)
+        # 二分查找 r 落在哪个累积区间
+        idx = np.searchsorted(cumulative_probs, r)
+        selected.append(population[idx])
+    
+    return selected
+  </pre>
+
+  <h3>8.5 交叉算子 (Crossover)</h3>
+  <p>模拟二进制交叉 (SBX, Simulated Binary Crossover) 或 均匀交叉：</p>
+
+  <pre>
+def crossover(parent1, parent2, crossover_rate=0.8, eta=10):
+    """
+    模拟二进制交叉 (SBX) — 适合实数编码
+    """
+    if np.random.random() > crossover_rate:
+        return parent1.copy(), parent2.copy()
+    
+    child1, child2 = parent1.copy(), parent2.copy()
+    
+    for i in range(len(parent1)):
+        if np.random.random() < 0.5:  # 每个基因 50% 概率交叉
+            u = np.random.random()
+            if u <= 0.5:
+                beta = (2 * u) ** (1 / (eta + 1))
+            else:
+                beta = (1 / (2 * (1 - u))) ** (1 / (eta + 1))
+            
+            child1[i] = 0.5 * ((1 + beta) * parent1[i] + (1 - beta) * parent2[i])
+            child2[i] = 0.5 * ((1 - beta) * parent1[i] + (1 + beta) * parent2[i])
+    
+    return normalize_concentrations(child1), normalize_concentrations(child2)
+  </pre>
+
+  <h3>8.6 变异算子 (Mutation)</h3>
+  <pre>
+def mutate(individual, bounds, mutation_rate=0.1, mutation_strength=0.05):
+    """
+    高斯变异 — 对每个基因以一定概率添加小扰动
+    """
+    mutated = individual.copy()
+    
+    for i in range(len(individual)):
+        if np.random.random() < mutation_rate:
+            low, high = bounds[i]
+            sigma = mutation_strength * (high - low)
+            noise = np.random.normal(0, sigma)
+            mutated[i] = np.clip(mutated[i] + noise, low, high)
+    
+    return normalize_concentrations(mutated)
+  </pre>
+
+  <h3>8.7 主循环 — 完整遗传算法流程</h3>
+  <pre>
+def genetic_algorithm(ml_engine, config):
+    """
+    完整遗传算法主循环
+    """
+    pop_size      = config.get('pop_size', 200)
+    n_generations = config.get('n_generations', 100)
+    crossover_rate = config.get('crossover_rate', 0.8)
+    mutation_rate  = config.get('mutation_rate', 0.1)
+    elite_size     = config.get('elite_size', 5)
+    bounds         = config['bounds']
+    target_profiles = config['target_profiles']
+    weights        = config['weights']
+    
+    # Step 1: 种群初始化
+    population = initialize_population(pop_size, len(bounds), bounds)
+    
+    best_history = []
+    
+    for generation in range(n_generations):
+        # Step 2: 适应度评估
+        fitness = evaluate_fitness(population, ml_engine, target_profiles, weights)
+        
+        # 记录最佳个体
+        best_idx = np.argmax(fitness)
+        best_history.append({
+            'generation': generation,
+            'best_fitness': fitness[best_idx],
+            'best_individual': population[best_idx].tolist()
+        })
+        
+        # Step 3: 精英保留 (Elitism)
+        elite_indices = np.argsort(fitness)[-elite_size:]
+        elite_population = [population[i].copy() for i in elite_indices]
+        
+        # Step 4: 轮盘赌选择 (父代)
+        parents = roulette_wheel_select(population, fitness, pop_size - elite_size)
+        
+        # Step 5: 交叉 + 变异 → 子代
+        offspring = []
+        for i in range(0, len(parents), 2):
+            p1 = parents[i]
+            p2 = parents[min(i+1, len(parents)-1)]
+            c1, c2 = crossover(p1, p2, crossover_rate)
+            c1 = mutate(c1, bounds, mutation_rate)
+            c2 = mutate(c2, bounds, mutation_rate)
+            offspring.extend([c1, c2])
+        
+        # Step 6: 新一代 = 精英 + 子代
+        population = elite_population + offspring[:pop_size - elite_size]
+        
+        # 早停检查
+        if generation > 20 and check_convergence(best_history):
+            break
+    
+    # 返回最优配方
+    best = best_history[-1]
+    return decode_recipe(best['best_individual']), best_history
+  </pre>
+
+  <h3>8.8 约束处理策略</h3>
+  <table>
+    <tr><th>约束类型</th><th>处理策略</th></tr>
+    <tr><td>浓度总和 = 100%</td><td>每次交叉/变异后重新归一化</td></tr>
+    <tr><td>浓度边界 [min, max]</td><td>Clip 到边界值</td></tr>
+    <tr><td>原料互斥规则</td><td>修复算子：将违规基因设为 0</td></tr>
+    <tr><td>合规性约束</td><td>罚函数法：违反合规则适应度 × 0.1</td></tr>
+    <tr><td>pH 范围</td><td>Clip + 罚函数</td></tr>
+  </table>
+
+  <h3>8.9 算法参数推荐</h3>
+  <table>
+    <tr><th>参数</th><th>推荐值</th><th>说明</th></tr>
+    <tr><td>种群大小</td><td>200</td><td>配方空间大时可增到 500</td></tr>
+    <tr><td>迭代代数</td><td>100–300</td><td>根据收敛曲线调整</td></tr>
+    <tr><td>交叉率</td><td>0.8</td><td>80% 个体参与交叉</td></tr>
+    <tr><td>变异率</td><td>0.1</td><td>每个基因 10% 概率变异</td></tr>
+    <tr><td>精英数</td><td>5 (2.5%)</td><td>直接保留到下一代</td></tr>
+    <tr><td>早停阈值</td><td>连续 20 代提升 &lt; 1%</td><td>避免无意义计算</td></tr>
+  </table>
+</div>
+
+<!-- SECTION 9 -->
+<h2 id="s9">9. 自定义输入/输出参数机制</h2>
+
+<div class="card">
+  <h3>9.1 参数配置 Schema (JSON)</h3>
+  <p>用户通过 JSON 配置文件定义训练特征（输入参数）和优化目标（输出参数）：</p>
+
+  <pre>
+{
+  "recipe_name": "O/W 保湿面霜配方模板",
+  "version": "1.0",
+  "created": "2026-07-13",
+  
+  "input_params": [
+    {
+      "name": "水",
+      "category": "溶剂",
+      "type": "continuous",
+      "unit": "%",
+      "bounds": [50.0, 85.0],
+      "default": 70.0,
+      "required": true
+    },
+    {
+      "name": "甘油",
+      "category": "保湿剂",
+      "type": "continuous",
+      "unit": "%",
+      "bounds": [2.0, 10.0],
+      "default": 5.0,
+      "properties": {
+        "molecular_weight": 92.09,
+        "logP": -1.76,
+        "hlb": null
+      }
+    },
+    {
+      "name": "卡波姆940",
+      "category": "增稠剂",
+      "type": "continuous",
+      "unit": "%",
+      "bounds": [0.1, 1.0],
+      "default": 0.3,
+      "properties": {
+        "ionicity": "anionic"
+      }
+    }
+    // ... 更多原料
+  ],
+  
+  "process_params": [
+    {
+      "name": "乳化温度",
+      "type": "continuous",
+      "unit": "°C",
+      "bounds": [60, 85],
+      "default": 75
+    },
+    {
+      "name": "均质速度",
+      "type": "continuous",
+      "unit": "RPM",
+      "bounds": [1000, 8000],
+      "default": 5000
+    }
+    // ... 更多工艺参数
+  ],
+  
+  "output_params": [
+    {
+      "name": "粘度",
+      "type": "continuous",
+      "unit": "cP",
+      "bounds": [500, 50000],
+      "target_type": "target_value",
+      "target": 12000,
+      "weight": 0.2,
+      "direction": "接近目标值"
+    },
+    {
+      "name": "离心稳定性",
+      "type": "continuous",
+      "unit": "%分离率",
+      "bounds": [0, 100],
+      "target_type": "minimize",
+      "weight": 0.25,
+      "direction": "最小化"
+    },
+    {
+      "name": "铺展性",
+      "type": "continuous",
+      "unit": "评分(1-10)",
+      "bounds": [1, 10],
+      "target_type": "maximize",
+      "weight": 0.15,
+      "direction": "最大化"
+    },
+    {
+      "name": "油腻感",
+      "type": "continuous",
+      "unit": "评分(1-10)",
+      "bounds": [1, 10],
+      "target_type": "minimize",
+      "weight": 0.15,
+      "direction": "最小化"
+    },
+    {
+      "name": "保湿率",
+      "type": "continuous",
+      "unit": "%",
+      "bounds": [0, 100],
+      "target_type": "maximize",
+      "weight": 0.25,
+      "direction": "最大化"
+    }
+    // ... 更多输出指标
+  ],
+  
+  "constraints": [
+    {
+      "type": "sum_equals",
+      "params": ["所有原料浓度"],
+      "value": 100,
+      "description": "配方总量必须为 100%"
+    },
+    {
+      "type": "category_max",
+      "params": ["防腐剂总浓度"],
+      "value": 1.5,
+      "description": "防腐剂总量不超过 1.5%"
+    }
+  ]
+}
+  </pre>
+
+  <h3>9.2 Web 界面交互流程</h3>
+  <ol>
+    <li>用户进入"参数配置"页面</li>
+    <li>选择配方模板（面霜/乳液/精华...）或新建自定义模板</li>
+    <li>动态添加/删除输入原料（从原料库搜索）</li>
+    <li>设置每个输入参数的边界和默认值</li>
+    <li>动态添加/删除输出优化目标</li>
+    <li>设置每个目标的类型（目标值/最大化/最小化）和权重</li>
+    <li>保存配置为 JSON → 后续训练和优化使用</li>
+  </ol>
+</div>
+
+<!-- SECTION 10 -->
+<h2 id="s10">10. FastAPI 交互界面设计</h2>
+
+<div class="card">
+  <h3>10.1 路由设计 (REST API)</h3>
+
+  <table>
+    <tr><th>Method</th><th>Path</th><th>功能</th><th>说明</th></tr>
+    <tr><td colspan="4" style="background:#21262d;text-align:center;color:var(--accent)"><strong>页面路由（Jinja2 渲染）</strong></td></tr>
+    <tr><td>GET</td><td><code>/</code></td><td>主页仪表盘</td><td>系统概览、快速入口</td></tr>
+    <tr><td>GET</td><td><code>/predict</code></td><td>正向预测页面</td><td>输入配方参数 → 查看预测结果</td></tr>
+    <tr><td>GET</td><td><code>/optimize</code></td><td>反向优化页面</td><td>设置目标 → 启动 GA → 查看最优配方</td></tr>
+    <tr><td>GET</td><td><code>/config</code></td><td>参数配置页面</td><td>自定义输入/输出参数 Schema</td></tr>
+    <tr><td>GET</td><td><code>/history</code></td><td>优化历史页面</td><td>查看历史优化记录和收敛曲线</td></tr>
+    <tr><td>GET</td><td><code>/model</code></td><td>模型管理页面</td><td>训练/评估/部署模型</td></tr>
+
+    <tr><td colspan="4" style="background:#21262d;text-align:center;color:var(--accent2)"><strong>REST API（AJAX 调用）</strong></td></tr>
+    <tr><td>POST</td><td><code>/api/predict</code></td><td>配方预测</td><td>提交配方 → 返回预测性能指标</td></tr>
+    <tr><td>POST</td><td><code>/api/optimize</code></td><td>启动优化</td><td>提交优化目标 → 后台运行 GA</td></tr>
+    <tr><td>GET</td><td><code>/api/optimize/{task_id}</code></td><td>查询优化进度</td><td>轮询 GA 进度和中间结果</td></tr>
+    <tr><td>GET</td><td><code>/api/optimize/{task_id}/result</code></td><td>获取优化结果</td><td>返回最优配方 + Pareto 前沿</td></tr>
+    <tr><td>PUT</td><td><code>/api/config</code></td><td>更新参数配置</td><td>保存用户自定义的参数 Schema</td></tr>
+    <tr><td>GET</td><td><code>/api/config</code></td><td>获取参数配置</td><td>加载当前使用的参数配置</td></tr>
+    <tr><td>POST</td><td><code>/api/model/train</code></td><td>触发模型训练</td><td>使用当前训练集训练新模型</td></tr>
+    <tr><td>POST</td><td><code>/api/model/reload</code></td><td>热更新模型</td><td>加载最新训练好的模型</td></tr>
+    <tr><td>GET</td><td><code>/api/ingredients</code></td><td>原料库查询</td><td>搜索/浏览可用原料及其属性</td></tr>
+    <tr><td>GET</td><td><code>/api/export/{format}</code></td><td>导出结果</td><td>导出配方为 PDF/CSV/JSON</td></tr>
+  </table>
+
+  <h3>10.2 前端页面布局</h3>
+  <pre>
+┌──────────────────────────────────────────────────────────────┐
+│  🧪 化妆品配方 AI 设计系统          [预测] [优化] [配置] [历史] │
+├──────────────────────────────────────────────────────────────┤
+│                                                              │
+│  ┌─ 左侧面板 (30%) ──────────┐  ┌─ 右侧面板 (70%) ─────────┐ │
+│  │                           │  │                          │ │
+│  │  📋 配方参数输入           │  │  📊 结果可视化            │ │
+│  │                           │  │                          │ │
+│  │  原料名称     浓度(%)     │  │  ┌ 雷达图 ────────────┐  │ │
+│  │  ┌─────────┬──────────┐  │  │  │ 粘度    稳定性      │  │ │
+│  │  │ 水      │  [ 70.0] │  │  │  │  \      /          │  │ │
+│  │  │ 甘油    │  [  5.0] │  │  │  │   \    /           │  │ │
+│  │  │ 卡波姆  │  [  0.3] │  │  │  │    ●──●            │  │ │
+│  │  │ ...     │  [ ... ] │  │  │  │   /    \           │  │ │
+│  │  └─────────┴──────────┘  │  │  │  /      \          │  │ │
+│  │                           │  │  │ 铺展    保湿       │  │ │
+│  │  [+ 添加原料]             │  │  └───────────────────┘  │ │
+│  │                           │  │                          │ │
+│  │  工艺参数                  │  │  ┌ 优化收敛曲线 ─────┐  │ │
+│  │  温度: [75] °C            │  │  │  ╱╲                │  │ │
+│  │  均质: [5000] RPM         │  │  │ ╱  ╲___            │  │ │
+│  │  pH:   [5.5]              │  │  │╱                    │  │ │
+│  │                           │  │  └───────────────────┘  │ │
+│  │  [🚀 开始预测]             │  │                          │ │
+│  │                           │  │  🏆 最优配方结果         │ │
+│  └───────────────────────────┘  │  - 适应度: 0.892         │ │
+│                                 │  - 预测粘度: 12350 cP    │ │
+│                                 │  - 预测稳定性: 96.2%     │ │
+│                                 │  - ...                   │ │
+│                                 └──────────────────────────┘ │
+└──────────────────────────────────────────────────────────────┘
+  </pre>
+
+  <h3>10.3 优化页面 (Optimize) 交互流程</h3>
+  <ol>
+    <li>用户设置各输出目标的 <strong>target_type</strong>（目标值/最大化/最小化）</li>
+    <li>调整各目标的 <strong>权重</strong>（滑块控件）</li>
+    <li>配置 GA 参数（种群大小、迭代次数等）</li>
+    <li>点击"开始优化" → 后台启动 GA 任务</li>
+    <li>前端通过 SSE (Server-Sent Events) 或轮询实时查看：
+      <ul>
+        <li>当前代数 / 总代数</li>
+        <li>最佳适应度收敛曲线</li>
+        <li>当前最优配方的预测指标</li>
+      </ul>
+    </li>
+    <li>优化完成后展示：
+      <ul>
+        <li>🏆 最优配方（各原料浓度）</li>
+        <li>📊 预测性能雷达图</li>
+        <li>📈 收敛曲线图</li>
+        <li>⬇️ 导出配方 (PDF/CSV)</li>
+      </ul>
+    </li>
+  </ol>
+
+  <h3>10.4 FastAPI 项目结构</h3>
+  <pre>
+cosmetic_form/
+├── app/
+│   ├── __init__.py
+│   ├── main.py               # FastAPI 应用入口
+│   ├── routers/
+│   │   ├── __init__.py
+│   │   ├── pages.py          # 页面路由 (Jinja2)
+│   │   ├── api_predict.py    # 预测 API
+│   │   ├── api_optimize.py   # 优化 API
+│   │   └── api_config.py     # 配置 API
+│   ├── engine/
+│   │   ├── __init__.py
+│   │   ├── predictor.py      # ML 预测引擎
+│   │   ├── ga_optimizer.py   # 遗传算法优化器
+│   │   ├── feature_engineering.py  # 特征工程
+│   │   └── fitness.py        # 适应度函数
+│   ├── models/
+│   │   ├── __init__.py
+│   │   ├── schemas.py        # Pydantic 数据模型
+│   │   └── database.py       # 数据库 ORM
+│   ├── config/
+│   │   ├── templates/        # 配方模板 JSON
+│   │   └── settings.py       # 系统配置
+│   ├── static/
+│   │   ├── css/
+│   │   └── js/
+│   └── templates/
+│       ├── base.html         # 基础布局
+│       ├── index.html        # 主页
+│       ├── predict.html      # 预测页
+│       ├── optimize.html     # 优化页
+│       ├── config.html       # 配置页
+│       └── history.html      # 历史页
+├── data/
+│   ├── raw/                  # 原始配方数据
+│   ├── processed/            # 处理后的训练数据
+│   └── ingredient_db.json    # 原料属性数据库
+├── models_saved/              # 训练好的模型文件
+│   └── xgb_v1.0_20260713.pkl
+├── requirements.txt
+└── run.py
+  </pre>
+</div>
+
+<!-- SECTION 11 -->
+<h2 id="s11">11. 数据流与处理管线</h2>
+
+<div class="card">
+  <h3>11.1 完整数据流</h3>
+  <pre>
+                      ┌─────────────────────────┐
+                      │  历史配方数据 + 实验数据   │
+                      │  (CSV / JSON / DB)       │
+                      └───────────┬─────────────┘
+                                  │
+                                  ▼
+                      ┌─────────────────────────┐
+                      │  Step 1: 数据预处理       │
+                      │  - 缺失值填充             │
+                      │  - 浓度归一化             │
+                      │  - 异常值检测             │
+                      │  - 数据增强 (SMOTE等)     │
+                      └───────────┬─────────────┘
+                                  │
+                                  ▼
+                      ┌─────────────────────────┐
+                      │  Step 2: 特征工程         │
+                      │  - Level 1: 浓度编码     │
+                      │  - Level 2: 加权性质编码 │
+                      │  - Level 3: 工艺参数编码 │
+                      │  - PCA 降维 (可选)        │
+                      └───────────┬─────────────┘
+                                  │
+                    ┌─────────────┴─────────────┐
+                    ▼                           ▼
+          ┌─────────────────┐         ┌─────────────────┐
+          │  Step 3a: 训练   │         │  Step 3b: 推理   │
+          │  X_train → ML    │         │  X_new  → ML     │
+          │  Y_train ← model │         │  Y_pred ← 推理   │
+          │  保存模型 .pkl   │         │  GA 快速评估     │
+          └────────┬────────┘         └────────┬────────┘
+                   │                           │
+                   └──────────┬────────────────┘
+                              │
+                              ▼
+                    ┌─────────────────────┐
+                    │  Step 4: 结果输出    │
+                    │  - 最优配方展示      │
+                    │  - 性能指标预测      │
+                    │  - 收敛曲线          │
+                    │  - 导出 PDF/CSV      │
+                    └─────────────────────┘
+  </pre>
+
+  <h3>11.2 数据来源建议</h3>
+  <table>
+    <tr><th>数据来源</th><th>获取方式</th><th>数据量估计</th><th>质量</th></tr>
+    <tr>
+      <td>COSING 数据库 (EU)</td>
+      <td>公开 API / 爬取</td>
+      <td>~20,000 种原料信息</td>
+      <td>高（官方数据）</td>
+    </tr>
+    <tr>
+      <td>INCI 名录</td>
+      <td>公开下载</td>
+      <td>~18,000 种</td>
+      <td>高</td>
+    </tr>
+    <tr>
+      <td>MDPI Cosmetics 论文</td>
+      <td>文献提取</td>
+      <td>数百条配方</td>
+      <td>中-高</td>
+    </tr>
+    <tr>
+      <td>公开专利配方</td>
+      <td>Google Patents / 佰腾</td>
+      <td>数千条配方</td>
+      <td>中（范围居多）</td>
+    </tr>
+    <tr>
+      <td>原料供应商技术资料</td>
+      <td>官网下载</td>
+      <td>推荐用量+配方示例</td>
+      <td>中-高</td>
+    </tr>
+    <tr>
+      <td>企业自有实验数据</td>
+      <td>内部积累</td>
+      <td>数百-数千条</td>
+      <td>高（实测数据）</td>
+    </tr>
+    <tr>
+      <td>合成数据增强</td>
+      <td>领域知识规则生成</td>
+      <td>可大量生成</td>
+      <td>中（需验证）</td>
+    </tr>
+  </table>
+
+  <div class="warn">
+    <strong>⚠️ 数据挑战：</strong>高质量实测配方数据是最核心的瓶颈。<br>
+    建议初期采用 <strong>合成数据 + 领域知识约束 + 少量实测数据微调</strong> 的混合策略，<br>
+    随着自有实验数据积累逐步提升模型精度。
+  </div>
+</div>
+
+<!-- SECTION 12 -->
+<h2 id="s12">12. 项目实施路线图</h2>
+
+<div class="card">
+  <h3>12.1 分阶段实施计划</h3>
+
+  <table>
+    <tr><th>阶段</th><th>时间</th><th>目标</th><th>交付物</th></tr>
+    <tr>
+      <td><strong>Phase 1: 基础框架</strong></td>
+      <td>Week 1–2</td>
+      <td>
+        - 搭建 FastAPI 项目骨架<br>
+        - 实现参数配置的 JSON Schema 机制<br>
+        - 设计数据库表结构<br>
+        - 原料属性库 (ingredient_db.json)
+      </td>
+      <td>
+        - 可运行的 Web 框架<br>
+        - 配置管理页面<br>
+        - 原料库浏览/搜索
+      </td>
+    </tr>
+    <tr>
+      <td><strong>Phase 2: 预测引擎</strong></td>
+      <td>Week 3–4</td>
+      <td>
+        - 收集/构造训练数据<br>
+        - 实现特征工程 Pipeline<br>
+        - 训练 XGBoost 多输出回归模型<br>
+        - 实现 Forward Prediction API
+      </td>
+      <td>
+        - 训练好的 baseline 模型<br>
+        - 正向预测页面 + API<br>
+        - 模型评估报告
+      </td>
+    </tr>
+    <tr>
+      <td><strong>Phase 3: 优化引擎</strong></td>
+      <td>Week 5–6</td>
+      <td>
+        - 实现遗传算法 (初始化/选择/交叉/变异)<br>
+        - 轮盘赌选择<br>
+        - 集成 ML 预测到适应度评估<br>
+        - 实现 Reverse Optimization API
+      </td>
+      <td>
+        - GA 优化器<br>
+        - 优化页面 + 实时进度<br>
+        - 收敛曲线可视化
+      </td>
+    </tr>
+    <tr>
+      <td><strong>Phase 4: 增强与完善</strong></td>
+      <td>Week 7–8</td>
+      <td>
+        - 约束处理 (合规/互斥规则)<br>
+        - 模型热更新<br>
+        - 结果导出 (PDF/CSV)<br>
+        - 优化历史管理
+      </td>
+      <td>
+        - 完整功能系统<br>
+        - 用户手册
+      </td>
+    </tr>
+    <tr>
+      <td><strong>Phase 5: 高级特性</strong></td>
+      <td>Week 9+</td>
+      <td>
+        - NSGA-II Pareto 多目标优化<br>
+        - 模型不确定性估计<br>
+        - 主动学习 (Bayesian Optimization 采集函数)<br>
+        - GNN 模型升级
+      </td>
+      <td>
+        - 高级优化结果<br>
+        - 科研级配方设计系统
+      </td>
+    </tr>
+  </table>
+
+  <h3>12.2 最小可行产品 (MVP) 定义</h3>
+  <p>Phase 1 + 2 + 3 完成后的系统即具备核心价值：</p>
+  <ol>
+    <li>✅ 用户可自定义输入/输出参数</li>
+    <li>✅ 给定配方 → AI 预测性能 (<code>/api/predict</code>)</li>
+    <li>✅ 给定目标 → GA 搜索最优配方 (<code>/api/optimize</code>)</li>
+    <li>✅ 轮盘赌选择保证种群多样性</li>
+    <li>✅ Web 界面可操作</li>
+  </ol>
+</div>
+
+<!-- SECTION 13 -->
+<h2 id="s13">13. 参考文献与数据源</h2>
+
+<div class="card">
+  <h3>13.1 学术文献</h3>
+  <ol>
+    <li><strong>The Fuel Optimizer (arXiv:2606.11099, 2025)</strong> — A Data-Driven Numerical Framework for Formulation of Aviation Turbine Fuel. 遗传算法优化燃料配方，ML surrogate model 加速评估。</li>
+    <li><strong>MDPI Cosmetics</strong> (Open Access Journal) — <a href="https://www.mdpi.com/journal/cosmetics" target="_blank">https://www.mdpi.com/journal/cosmetics</a>. 化妆品科学领域开放获取期刊，包含大量配方研究。</li>
+    <li><strong>Harry's Cosmeticology</strong> (9th Edition, 2015) — 化妆品科学领域权威参考书。</li>
+    <li><strong>Cosmetic Science and Technology: Theoretical Principles and Applications</strong> (Elsevier, 2017).</li>
+    <li><strong>NSGA-II: A Fast and Elitist Multiobjective Genetic Algorithm</strong> (Deb et al., 2002) — Pareto 多目标优化经典算法。</li>
+    <li><strong>Bayesian Reaction Optimization as a Tool for Chemical Synthesis</strong> (Nature, 2021) — 贝叶斯优化在化学配方中的应用。</li>
+    <li><strong>Genetic Algorithm-Based Optimization of Cosmetic Formulations</strong> (Int. J. Cosmet. Sci.) — 化妆品配方遗传算法优化实例。</li>
+  </ol>
+
+  <h3>13.2 数据源</h3>
+  <ol>
+    <li><strong>COSING</strong> — 欧盟化妆品原料数据库: <a href="https://ec.europa.eu/growth/tools-databases/cosing/" target="_blank">https://ec.europa.eu/growth/tools-databases/cosing/</a></li>
+    <li><strong>INCI Dictionary</strong> — 国际化妆品原料命名: <a href="https://incibeauty.com/" target="_blank">https://incibeauty.com/</a></li>
+    <li><strong>PubChem</strong> — 分子理化性质: <a href="https://pubchem.ncbi.nlm.nih.gov/" target="_blank">https://pubchem.ncbi.nlm.nih.gov/</a></li>
+    <li><strong>中国化妆品安全技术规范 (2015)</strong> — 国家药监局: <a href="https://www.nmpa.gov.cn/" target="_blank">https://www.nmpa.gov.cn/</a></li>
+    <li><strong>Google Patents</strong> — 化妆品专利配方: <a href="https://patents.google.com/" target="_blank">https://patents.google.com/</a></li>
+    <li><strong>UL Prospector</strong> — 原料供应商技术资料: <a href="https://www.ulprospector.com/" target="_blank">https://www.ulprospector.com/</a></li>
+  </ol>
+
+  <h3>13.3 技术栈参考</h3>
+  <ol>
+    <li><strong>FastAPI</strong>: <a href="https://fastapi.tiangolo.com/" target="_blank">https://fastapi.tiangolo.com/</a></li>
+    <li><strong>XGBoost</strong>: <a href="https://xgboost.readthedocs.io/" target="_blank">https://xgboost.readthedocs.io/</a></li>
+    <li><strong>scikit-learn MultiOutput</strong>: <a href="https://scikit-learn.org/stable/modules/multiclass.html" target="_blank">https://scikit-learn.org/stable/modules/multiclass.html</a></li>
+    <li><strong>DEAP (GA Framework)</strong>: <a href="https://github.com/DEAP/deap" target="_blank">https://github.com/DEAP/deap</a> (可选替代自实现)</li>
+    <li><strong>Plotly.js</strong>: <a href="https://plotly.com/javascript/" target="_blank">https://plotly.com/javascript/</a></li>
+  </ol>
+</div>
+
+<hr class="divider">
+
+<div class="card" style="text-align: center;">
+  <p style="font-size: 1.1em; color: var(--accent2);">
+    📄 文档版本: v1.0 | 📅 创建日期: 2026-07-13 | ✍️ 作者: AI 配方设计团队
+  </p>
+  <p style="color: var(--text-dim); margin-top: 8px;">
+    下一步：确认设计思路后，启动 <strong>Phase 1 — 基础框架搭建</strong>
+  </p>
+</div>
+
+</body>
+</html>
